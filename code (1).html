@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão de Insumos Pro — Koni & Spoleto</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    .tab-active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-lg">G</div>
+        <div>
+          <h1 class="font-bold text-slate-900 leading-tight">Gestão de Insumos Pro</h1>
+          <p class="text-xs text-slate-500">Controle diário/semanal & pedidos por fornecedor</p>
+        </div>
+      </div>
+
+      <div class="flex items-center bg-slate-100 p-1 rounded-lg">
+        <button id="btn-store-koni" onclick="switchStore('koni')" class="px-4 py-1.5 rounded-md text-sm font-semibold transition">
+          🍱 Koni
+        </button>
+        <button id="btn-store-spoleto" onclick="switchStore('spoleto')" class="px-4 py-1.5 rounded-md text-sm font-semibold transition">
+          🍝 Spoleto
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="openImportModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-xs font-medium transition shadow-sm">
+          📥 Importar Magazinno
+        </button>
+        <button onclick="resetBase()" class="border border-slate-300 hover:bg-slate-100 text-slate-700 px-3 py-2 rounded-lg text-xs font-medium transition">
+          Resetar Base
+        </button>
+        <button onclick="openNewItemModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm">
+          + Novo Insumo
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 flex gap-6 text-sm overflow-x-auto">
+      <button id="tab-overview" onclick="switchTab('overview')" class="py-3 tab-active whitespace-nowrap">Visão Geral & Padrão</button>
+      <button id="tab-count" onclick="switchTab('count')" class="py-3 text-slate-500 hover:text-slate-800 whitespace-nowrap">Registrar Estoque</button>
+      <button id="tab-order" onclick="switchTab('order')" class="py-3 text-slate-500 hover:text-slate-800 whitespace-nowrap">Montar Pedido</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6">
+    <section id="view-overview" class="space-y-6">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="kpi-cards"></div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex flex-wrap gap-3 items-center justify-between">
+          <div class="flex flex-wrap gap-2 items-center">
+            <input id="search-input" oninput="renderOverview()" type="text" placeholder="Buscar produto ou código..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-52 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <select id="filter-category" onchange="renderOverview()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <select id="filter-supplier" onchange="renderOverview()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <select id="filter-freq" onchange="renderOverview()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">Todas frequências</option>
+              <option value="diaria">Contagem Diária</option>
+              <option value="semanal">Contagem Semanal</option>
+            </select>
+          </div>
+          <span class="text-xs text-slate-500">Clique na tag DIÁRIA/SEMANAL para alternar</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5">Código</th>
+                <th class="px-3 py-2.5">Produto</th>
+                <th class="px-3 py-2.5">Categoria</th>
+                <th class="px-3 py-2.5">Frequência</th>
+                <th class="px-3 py-2.5">Fornecedor</th>
+                <th class="px-3 py-2.5 text-right">Preço (R$)</th>
+                <th class="px-3 py-2.5 text-right">Estoque</th>
+                <th class="px-3 py-2.5 text-right">Mín.</th>
+                <th class="px-3 py-2.5 text-right">Dura (dias)</th>
+                <th class="px-3 py-2.5 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="overview-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-count" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-slate-900">Lançar Contagem</h2>
+            <p class="text-xs text-slate-500">Digite quanto tem hoje (e se comprou algo no período). O consumo é calculado automaticamente.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="count-period-type" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-blue-50 text-blue-700">
+              <option value="1">Período: Diário (1 dia)</option>
+              <option value="7">Período: Semanal (7 dias)</option>
+            </select>
+            <select id="count-filter-freq" onchange="renderCount()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm">
+              <option value="">Todos os itens</option>
+              <option value="diaria">Só Contagem Diária</option>
+              <option value="semanal">Só Contagem Semanal</option>
+            </select>
+            <select id="count-filter-cat" onchange="renderCount()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm"></select>
+            <button onclick="saveCounts()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg text-sm font-medium shadow-sm">
+              Salvar Contagem
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5">Produto</th>
+                <th class="px-3 py-2.5">Categoria</th>
+                <th class="px-3 py-2.5 text-right">Anterior</th>
+                <th class="px-3 py-2.5 text-right w-32">Entrou (Compra)</th>
+                <th class="px-3 py-2.5 text-right w-32">Tem Hoje</th>
+                <th class="px-3 py-2.5 text-right">Consumo Calculado</th>
+              </tr>
+            </thead>
+            <tbody id="count-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-order" class="hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-slate-900">Agenda de Pedidos — Hoje (<span id="today-label"></span>)</h2>
+          <span class="text-xs text-slate-500">Verde = pode pedir hoje</span>
+        </div>
+        <div id="supplier-schedule-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="order-supplier-filter" onchange="renderOrder()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium"></select>
+            <label class="flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer">
+              <input type="checkbox" id="order-only-needed" onchange="renderOrder()" class="rounded border-slate-300" />
+              Mostrar só o que precisa pedir
+            </label>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <div class="text-[11px] text-slate-500 uppercase font-medium">Total Estimado</div>
+              <div id="order-total-price" class="text-lg font-bold text-emerald-700">R$ 0,00</div>
+            </div>
+            <button onclick="copyWhatsAppOrder()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-sm">
+              📋 Copiar Pedido (WhatsApp)
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+              <tr>
+                <th class="px-3 py-2.5">Código</th>
+                <th class="px-3 py-2.5">Produto</th>
+                <th class="px-3 py-2.5">Fornecedor</th>
+                <th class="px-3 py-2.5 text-right">Estoque</th>
+                <th class="px-3 py-2.5 text-right">Preço Un.</th>
+                <th class="px-3 py-2.5 text-right">Sugestão</th>
+                <th class="px-3 py-2.5 text-right w-24">Pedir Qtd</th>
+                <th class="px-3 py-2.5 text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody id="order-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-import" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-2xl w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg text-slate-900">Importar Lista da Magazinno</h3>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">
+        Cole linhas no formato <code>Código [TAB] Categoria [TAB] Produto [TAB] Unidade [TAB] Qtd/Mín [TAB] Preço</code> na loja <strong><span id="import-store-label"></span></strong>.
+      </p>
+      <textarea id="import-textarea" rows="10" class="w-full border border-slate-300 rounded-lg p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeImportModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button onclick="runImport()" class="px-4 py-2 text-sm bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium">Importar Itens</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-new-item" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <h3 class="font-bold text-lg text-slate-900">Novo Insumo</h3>
+      <div class="space-y-3 text-sm">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Código</label>
+            <input id="new-code" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" placeholder="Opcional" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nome do Produto</label>
+            <input id="new-name" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Categoria</label>
+            <input id="new-cat" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Unidade</label>
+            <input id="new-unit" type="text" class="w-full border border-slate-300 rounded-lg px-3 py-2" value="un" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Frequência</label>
+            <select id="new-freq" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+              <option value="diaria">Diária</option>
+              <option value="semanal">Semanal</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Fornecedor</label>
+            <select id="new-supplier" class="w-full border border-slate-300 rounded-lg px-3 py-2"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Preço (R$)</label>
+            <input id="new-price" type="number" step="0.01" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Estoque Atual</label>
+            <input id="new-stock" type="number" step="0.1" value="0" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Estoque Mín.</label>
+            <input id="new-min" type="number" step="0.1" value="2" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeNewItemModal()" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+        <button onclick="saveNewItem()" class="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium">Salvar Insumo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-lg shadow-lg z-50"></div>
+
+<script>
+const SUPPLIERS = [
+  { id: 'bom_peixe', name: 'Bom Peixe (Salmão)', orderDays: [1,2,3,4], rule: 'Pedido: Seg a Qui' },
+  { id: 'frescatto', name: 'Frescatto (Tilápia / Carnes)', orderDays: [0,1,2,3,4,5,6], rule: 'Pedido: Todos os dias | Entrega: Seg a Sáb' },
+  { id: 'magazinno', name: 'Magazinno (Maioria dos Insumos)', orderDays: [2], rule: 'Pedido semanal: Terça-feira' },
+  { id: 'lider', name: 'Líder (Hortifruti)', orderDays: [0,1,2,3,4,5,6], rule: 'Pedido: Todos os dias' },
+  { id: 'facol', name: 'Facol (Bebidas)', orderDays: [1,2,3,4,5], rule: 'Pedido: Seg a Sex' },
+  { id: 'brasol', name: 'Brasol (Bebidas)', orderDays: [1,2,3,4,5], rule: 'Pedido: Seg a Sex' },
+  { id: 'db', name: 'DB (Diversos)', orderDays: [1,2,3,4,5], rule: 'Pedido: Seg a Sex' },
+  { id: 'garra', name: 'Garra (Diversos)', orderDays: [1,2,3,4,5], rule: 'Pedido: Seg a Sex' },
+  { id: 'reinaldo_oesa', name: 'Reinaldo — Oesa', orderDays: [1,2,3,4,5], rule: 'Pedido: Seg a Sex' }
+];
+const DAYS_PT = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+
+function formatBRL(v) { return (parseFloat(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+function parseBRNumber(str) { return parseFloat(String(str || '').trim().replace(/\./g, '').replace(',', '.')) || 0; }
+
+const MAGAZINNO_SPOLETO_RAW = `
+759863	AZEITE E VINAGRE	AZEITE DE OLIVA TRUFA NEGRA 250ML (IMPORTADO)	un	1,50	44,76
+770067	AZEITE E VINAGRE	OLEO BAGACO OLIVA ITALIANO CX 2 X 5L / 10L (IMPORTADO)	cx	0,00	342,14
+758625	CAMPANHA GRELHADOS	KAY OVEN CLEAN 1L	bd	1,00	44,13
+758972	CARNES / PROTEINAS	PEITO FRANGO GRELHADO CONG 2,5KG	pct	1,89	59,01
+759052	CARNES / PROTEINAS	FILE DE FRANGO CONG CX 7 X 12 X 120 G (10,08 KG)	cx	1,03	300,17
+759832	CARNES / PROTEINAS	PEITO FRANGO COZ DESF CONG CX 2 X 2 KG / 4KG	cx	1,98	92,59
+759922	CARNES / PROTEINAS	COSTELA BOVINA DESFIADA S/ CALDO CX 10 X 1KG / 10KG	cx	1,00	572,61
+759928	CARNES / PROTEINAS	ALMONDEGA BOVINA CONG CX 9 X 1KG / 9KG	cx	1,00	299,43
+757126	CEREAIS / TEMPEROS / CONDIMENT	PIMENTA PRETA GRAO - 500 GR (IMPORTADA)	pt	1,03	26,20
+759678	CEREAIS / TEMPEROS / CONDIMENT	OVO INT CAGE FREE DESIDRATADO EM PO 720G	und	1,15	54,52
+759871	CEREAIS / TEMPEROS / CONDIMENT	ACUCAR LIVRE FD 10KG	fd	0,00	50,91
+760257	CONSERVAS	COGUMELO ASSADO CONG 8X0,5KG - 4,0KG	cx	1,10	220,07
+759444	CONSERVAS	OVO CODORNA CONSERVA 15X900G / 13,5KG	cx	1,00	381,24
+759776	CONSERVAS	OLEO DE SOJA LIVRE CX 20 X 900ML / 18L	cx	0,00	193,80
+759865	CONSERVAS	AZEITONA PRETA FATIADA CX 6 X 2KG / 12KG (IMPORTADO)	cx	1,00	385,13
+757074	DESCARTAVEIS	ROLO PACK FILME PVC 300MX29CM	un	1,00	48,21
+757114	DESCARTAVEIS	PALITO SH 2000UN (IMPORTADO)	cx	1,00	23,02
+759195	DESCARTAVEIS	LUVA VINILFLEX S/PO PRETA (GG) PCT 100UN	pt	0,00	27,15
+759207	DESCARTAVEIS	LUVA VINILFLEX S/PO (G) PCT 100UN	cx	1,00	25,40
+780190	DESCARTAVEIS	DEDEIRAS LATEX PT 50 UM TAM 4	pct	1,30	19,17
+759734	DESCARTAVEIS	PAPEL MANTEIGA RL 30CM X 5CM 36UN	rl	0,00	3,21
+759749	DESCARTAVEIS	GUARDANAPO PAPEL EMB SPOL 15X30 C/2000 VERSATILLE	cx	1,00	140,00
+770036	DESCARTAVEIS	COPO PAPEL 300ML SPOL NOVA ARTE CX 1000UN TUICIAL	cx	0,00	262,18
+770044	DESCARTAVEIS	BOBINA PDV TERM 80X100M CX 12UN SPOL	cx	0,00	101,23
+770045	DESCARTAVEIS	BOBINA PDV TERM 80X100M CX 12UN BRANCA	cx	1,00	90,28
+770053	DESCARTAVEIS	SACO TORRADA LISO 30G 10X12 PT 1000UN	pt	1,00	54,44
+770052	DESCARTAVEIS	PAPEL BANDEJA ARTE 2026 SPOL PT 1000UN	pt	0,00	70,43
+759048	EMBALAGENS	LACRE ADESIVO FRIGIDEIRA	un	0,00	62,76
+759068	EMBALAGENS	EMBALAGEM BOX 850 ML CX C/100/GIUSTO	cx	1,02	111,08
+759070	EMBALAGENS	EMBALAGEM BOX 500 ML CX C/100/GIUSTO	cx	1,06	98,97
+400030	EMBALAGENS	LACRE TRIGO RL 2000UN	rl	1,32	45,90
+759655	EMBALAGENS	CAIXA DE PIZZA COM ARTE SPOL BALCAO 25CM PT 50UND	cx	1,00	71,40
+759916	EMBALAGENS	SACO SPOL NOVA ARTE 2026 PT 100UN	pt	7,21	69,99
+780433	INDEFINIDO	CIF DESINFETANTE LAVANDA BB 5L	bb	0,00	71,73
+759188	LATICINIOS	MANTEIGA SEM SAL 12X200GR	cx	1,00	125,53
+759421	LATICINIOS	QUEIJO MUSSARELA LACTOLAR PC 4 KG	pc	1,94	127,60
+759521	LATICINIOS	REQUEIJAO CULINARIO CX 4X1,5 KG	cx	0,00	160,00
+759783	LATICINIOS	MUSSARELA BUFALA 6X250G (CEREJINHA 0,010G)	cx	1,00	96,52
+770033	LATICINIOS	QUEIJO GORGONZOLA (APROX 3KG)	kg	1,00	47,40
+760061	MASSAS FRESCAS E RISOTOS	GNOCCHI 24X0,225G / 5,4KG	cx	1,67	102,69
+760063	MASSAS FRESCAS E RISOTOS	GNOCCHI CONGELADO 24X0,22G/5,4KG	cx	1,08	102,69
+760105	MASSAS FRESCAS E RISOTOS	LASAGNA BOLOGNESA MAIOR CONG 4X6X340G	cx	1,01	216,13
+760131	MASSAS FRESCAS E RISOTOS	RAVIOLI DE CARNE 24X0,200GR / 4,8KG	cx	1,33	156,18
+760130	MASSAS FRESCAS E RISOTOS	RAVIOLI DE CARNE CONGELADO 24X0,200GR / 4,8KG	cx	1,00	156,18
+760188	MASSAS FRESCAS E RISOTOS	RAVIOLI QUEIJO E PRESUNTO CONG 24X0,2KG - 4,8KG	cx	1,00	133,36
+760187	MASSAS FRESCAS E RISOTOS	RAVIOLI QJ E PRESUNTO 24X0,2KG - 4,8KG	cx	1,00	133,36
+760269	MASSAS FRESCAS E RISOTOS	RAVIOLI DE RICOTA 24X0,200GR/4,8KG	cx	1,00	134,99
+760270	MASSAS FRESCAS E RISOTOS	RAVIOLI DE RICOTA CONG 24X0,200G / 4,8KG	cx	1,00	134,99
+760273	MASSAS FRESCAS E RISOTOS	RAVIOLI DE MUSSARELA DE BUFALA 24X0,200 - 4,8 KG	cx	1,00	152,31
+760274	MASSAS FRESCAS E RISOTOS	RAVIOLI DE MUSSARELA DE BUFALA CONG 24X0,200 - 4,8 KG	cx	1,00	152,31
+760381	MASSAS FRESCAS E RISOTOS	PIZZA BALCAO 24 CM MUCARELA CONG 10X0,360KG -3,600 KG	cx	1,10	106,40
+760382	MASSAS FRESCAS E RISOTOS	PIZZA BALCAO 24 CM CALABRESA CONG 10X0,400 KG - 4,000KG	cx	1,05	123,13
+760458	MASSAS FRESCAS E RISOTOS	LASAGNA DE QUEIJOS CONG CX 6 X 4 X 320G / 7,68KG	cx	1,00	225,70
+759845	MASSAS SECAS	MAC PENNE INTEGRAL TRAF BRONZO CX 12X500G / 6KG IMPORTADO	cx	1,00	89,09
+759956	MASSAS SECAS	MAC SPAGUETTI BRONZO SPOL CX 4 X 3KG / 12KG (IMPORTADO)	cx	1,65	143,98
+759957	MASSAS SECAS	MAC PENNE BRONZO SPOL CX 4 X 3KG / 12KG (IMPORTADO)	cx	1,82	164,68
+759958	MASSAS SECAS	MAC FETTUCCINE BRONZO SPOL CX 4 X 3KG / 12KG (IMPORTADO)	cx	2,00	182,11
+759959	MASSAS SECAS	MAC FARFALLE BRONZO SPOL CX 4 X 3KG / 12KG (IMPORTADO)	cx	1,07	170,43
+757069	MATERIAL DE LIMPEZA - LEVE	ESPONJA DUPLA FACE PT 10UN	pt	1,93	7,40
+757147	MATERIAL DE LIMPEZA - LEVE	RODO BORRACHA DUPLA 40CM	un	1,00	12,44
+758473	MATERIAL DE LIMPEZA - LEVE	REFIL RODO IMPORTADO	un	0,00	25,93
+759132	MATERIAL DE LIMPEZA - LEVE	LUVA LATEX PAR AZUL SOFT LIMP	und	0,00	5,72
+759201	MATERIAL DE LIMPEZA - LEVE	PAS FORNO DETER C/150 VERDE 5601535 IMPORTADO	bd	1,00	577,79
+770075	MATERIAL DE LIMPEZA - LEVE	ESPONJA ROSA PT 3UN	pt	0,00	9,22
+758416	MATERIAL DE LIMPEZA - PESADA	SUMA CALC D5 5L BR002390	bb	0,00	175,11
+759122	MATERIAL DE LIMPEZA - PESADA	GALAO ALCOOL GEL 5L	gl	1,00	55,01
+759752	MATERIAL DE LIMPEZA - PESADA	CIF ULTRA BRANQ ALCAL CLORADO 5L	bb	1,00	62,17
+780433	MATERIAL DE LIMPEZA - PESADA	CIF DESINFETANTE LAVANDA BB 5L	bb	0,00	71,73
+770056	MATERIAL DE LIMPEZA - PESADA	DOVE SABONETE CIF LIQUIDO ORIGINAL 2L	bb	0,00	21,67
+758141	MOLHOS	MOLHO POMODORO CX15X1,2KG / 18 KG	cx	1,67	322,40
+760119	MOLHOS	MOLHO NOVO BRANCO CX 15X1,2KG / 18 KG	cx	1,51	230,43
+760121	MOLHOS	MOLHO DE QUEIJO CX 15X1,2KG /18 KG	cx	1,92	389,45
+758145	MOLHOS	MOLHO POMODORO CONG CX 6X1,2KG / 7,2KG	cx	1,45	128,97
+760120	MOLHOS	MOLHO NOVO BRANCO CONG CX 6X1,2KG /7,2 KG	cx	1,36	92,18
+760124	MOLHOS	MOLHO DE QUEIJO CONG 6X1,2KG /7,2 KG	cx	1,26	155,78
+760135	MOLHOS	MOLHO AL MARE CX25X0,150KG	cx	1,04	91,10
+760137	MOLHOS	MOLHO CARBONARA 25X0,150G - 3,75KG	cx	1,67	86,69
+760139	MOLHOS	MOLHO ALFREDO 25X0,150G - 3,75KG	cx	1,30	138,87
+760164	MOLHOS	MOLHO CEASER CONG 6X0,5KG - 3KG	cx	1,00	96,12
+760294	MOLHOS	MOLHO AL MARE CONG 25X150G - 3,75 KG	cx	1,09	91,10
+760295	MOLHOS	MOLHO CARBONARA CONG 25X150G - 3,75 KG	cx	1,16	86,69
+760296	MOLHOS	MOLHO ALFREDO CONG 25X150G - 3,75 KG	cx	1,09	138,87
+760322	MOLHOS	MOLHO MOSTARDA E MEL 10X0,3KG - 3KG	cx	1,00	109,43
+760427	MOLHOS	MOLHO PESTO CX 6X500G / 3KG	cx	2,71	135,70
+760428	MOLHOS	MOLHO PESTO CONG CX 6X500G / 3KG	cx	2,30	135,70
+760444	MOLHOS	MOLHO BOLOGNESA CX 15 X 1,2KG / 18KG	cx	2,90	371,77
+760445	MOLHOS	MOLHO BOLOGNESA CONG CX 6 X 1,2 KG / 7,2KG	cx	2,20	148,71
+760486	MOLHOS	MOLHO PESTO TOMATE SECO CONG CX 10 X 300G / 3KG	cx	0,00	116,67
+760350	PESCADOS	CAMARAO 51/60 PEDOFF PT 2KG (140/165 UN/KG)	pt	2,03	140,09
+770008	PESCADOS	CAMARAO 61/70 PED COZ IQF PT 2KG (134/198 UN/KG)	pt	1,00	155,49
+500266	SOBREMESAS	PUDIM LEITE CONDENSADO 8 X 100G	cx	2,02	31,42
+759747	SOBREMESAS	SPOLATE CHOCOLATE CONG CX 14X32G	cx	1,39	40,34
+759045	UTENSILIOS	LIVRO AVANTI SPOLETO	und	0,00	16,90
+759062	UTENSILIOS	TABUA POLIE CORTE 15X30X50 AZUL	un	0,00	99,13
+759215	UTENSILIOS	IMA 4,5X4,5CM PCT C/24 - GNOCCHI DO BEM 2021	pct	0,00	7,44
+759250	UTENSILIOS	CHAPEU DO PICCOLO PAPEL - PT 50 UND (BONIFICADO)	pt	2,00	28,55
+759283	UTENSILIOS	AVENTAL JEANS SPOLETO	un	1,18	58,84
+759284	UTENSILIOS	BOINA RISCA DE GIZ SPOLETO	un	1,67	45,27
+759423	UTENSILIOS	COLETE TREINAMENTO SPOLETO	un	0,00	78,07
+759424	UTENSILIOS	DOLMA SPOLETO P	un	0,00	108,98
+759425	UTENSILIOS	DOLMA SPOLETO M	un	1,00	108,98
+759426	UTENSILIOS	DOLMA SPOLETO G	un	0,00	108,98
+758797	UTENSILIOS	FACA CHURRASCO BUZIOS CX 12 UND (29812/065)	cx	2,27	33,54
+758798	UTENSILIOS	GARFO MESA BUZIOS CX 12 UND (29812/066)	cx	0,00	28,40
+759507	UTENSILIOS	COLHER MESA BUZIOS SPOL CX 12 UND (29812/067)	cx	0,00	27,16
+759510	UTENSILIOS	PA PARA PIZZA 26CM CABO 30CM	un	0,00	74,85
+759689	UTENSILIOS	CORTADOR P/ PIZZA 10 INOX CABO PP BRANCO 23CM (IMPORTADO)	un	0,00	38,19
+759744	UTENSILIOS	PEGADOR CABO LONGO INOX PARA FORNO 28CM (3510)	un	0,00	19,19
+759772	UTENSILIOS	BICO PERLE 09 PCT 3UN (IMPORTADO)	pct	0,00	5,20
+759773	UTENSILIOS	MATRIZ PEQUENA PCT 2UN (IMPORTADO)	pt	0,00	8,55
+759774	UTENSILIOS	ESCOVINHAS DE LIMPEZA PCT 2UN (IMPORTADO)	pct	2,00	2,63
+770037	UTENSILIOS	COLHER PEQ TRAMONTINA REF 63917/070	un	0,00	9,52
+758990	ATUM / MILHO	MILHO VERDE 24X170G /4,08 KG	cx	1,00	73,95
+756995	AZEITE E VINAGRE	ACETO BALSAMICO GF 500ML (IMPORTADO)	un	0,00	19,49
+757003	AZEITE E VINAGRE	AZEITE EV OLIVA VD 12X500ML (IMPORTADO)	cx	1,00	329,47
+757142	BEBIDAS	REFRESCO LARANJA 1KG	pt	1,18	9,23
+757556	BEBIDAS	REFRESCO UVA 1KG	pt	1,23	9,24
+758431	BEBIDAS	VINHO BCO CHARDONAY 24X187,5ML (IMPORTADO)	cx	1,00	233,59
+758432	BEBIDAS	VINHO TTO MERLOT 24X187,5ML (IMPORTADO)	cx	1,00	231,47
+758532	BEBIDAS	REFRESCO MARACUJA 1KG	pt	1,10	9,13
+500036	BEBIDAS	VINHO TINTO SECO 1,48L	cx	1,12	14,75
+500237	BEBIDAS	VINHO BRANCO GF 1,47L	gf	1,72	15,02
+757111	CAMPANHA GRELHADOS	ORGANIZADOR TOMATE REF920 VISTA	un	1,50	38,73
+758410	CAMPANHA GRELHADOS	SAL GROSSO 1KG	pt	0,00	2,28
+758578	CAMPANHA GRELHADOS	POLVILHADOR AMAR REF 96SKRC135 UNID	un	0,00	75,66
+758629	CAMPANHA GRELHADOS	FIBRA AZUL SCOTCH BRITE 1 UN	cx	0,00	8,82
+758635	CAMPANHA GRELHADOS	CONTRA FILETTO / CTR FILE 12X5X180GR /10,80 KG	cx	0,00	928,47
+757124	CARNES / PROTEINAS	PEITO/BLANKET PERU 4X1,7KG	cx	1,00	193,16
+757133	CARNES / PROTEINAS	PRESUNTO COZ S/ CP GD 2X3,67KG	cx	1,01	136,42
+757251	CARNES / PROTEINAS	LINGUICA CALABRESA 2,5KG	pt	3,17	43,49
+758296	CARNES / PROTEINAS	BACON ASSADO CUBOS CX 2 KG	cx	0,00	122,57
+758677	CARNES / PROTEINAS	FILE DE FRANGO CONG CX 12 X 1 KG / 12KG	cx	1,04	202,26
+758525	CARNES / PROTEINAS	BACON IN NATURA CUBOS CX 2X2KG SPOLETO	cx	4,51	88,63
+758775	CARNES / PROTEINAS	POLPETONE DE CARNE CX 38X130G	cx	1,18	238,33
+759276	CARNES / PROTEINAS	CORACAO DE ALCATRA MATURATTA APROX 9 A 20 KGS CONG	kg	0,00	60,36
+757157	CEREAIS / TEMPEROS / CONDIMENT	SAL SH 2000 X 1G	cx	1,00	21,31
+757751	CEREAIS / TEMPEROS / CONDIMENT	SAL REFINADO 1KG	pt	3,00	1,60
+757026	CEREAIS / TEMPEROS / CONDIMENT	CAFE A VACUO - 500GR	cx	0,00	33,98
+758788	CEREAIS / TEMPEROS / CONDIMENT	ARROZ CARNAROLI 10X1KG IMPORTADO	cx	1,00	154,35
+758812	CEREAIS / TEMPEROS / CONDIMENT	OREGANO PCT 250GR IMPORTADO	pct	1,04	8,64
+500092	CEREAIS / TEMPEROS / CONDIMENT	PAPRICA DEFUMADA 1KG	pt	0,00	36,82
+758911	CEREAIS / TEMPEROS / CONDIMENT	PIMENTA CALABRESA FL. 250 GRS IMPORTADO	pt	1,09	7,67
+500229	CEREAIS / TEMPEROS / CONDIMENT	CASTANHA DE CAJU 200 G TORRADA	pct	1,20	8,69
+758746	CONSERVAS	UVAS PASSAS PRETAS S/SEMENTES 500GR	un	1,89	9,82
+758896	CONSERVAS	CREMA DI ACETO BALSAMICO GF 250ML (IMPORTADO)	gf	1,00	27,36
+759418	CONSERVAS	PALMITO PICADO 10X1,080KG / 10,8KG	cx	1,00	279,58
+757118	DESCARTAVEIS	PAPEL PARA LASANHA 500UNI	pt	1,00	28,76
+758321	DESCARTAVEIS	BOBINA BALANCA FILIZOLA RL 697 UND	rl	3,00	7,74
+758390	DESCARTAVEIS	BOBINA BALANCA TOLEDO RL 697 UND	rl	5,77	5,50
+758500	DESCARTAVEIS	SACO TRANSP MASSA 20X25 1000UND	pt	1,54	85,20
+758529	DESCARTAVEIS	KIT GARFO FACA PRETO 150 UND	cx	1,03	63,42
+758530	DESCARTAVEIS	KIT GARFO COLHER PRETO 150UN GNC	cx	1,00	51,29
+758628	DESCARTAVEIS	TACA E SUPORTE CRISTAL CS 50UN	cx	1,00	80,85
+758954	DESCARTAVEIS	CANUDO PAPEL EMBAL CX/ 3000	cx	0,00	214,20
+759140	DESCARTAVEIS	PAPEL HAMBURGUER 35X35 SPOL PT 400 FLS	pt	0,00	47,14
+759159	DESCARTAVEIS	BOBINA PDV TERM 80X100M 16UN BRANCA	cx	1,00	120,37
+500262	DESCARTAVEIS	SACO ZIPLOCK 12X8,5CM PCT 100UN (IMPORTADO)	pt	0,00	5,66
+759415	DESCARTAVEIS	ETQ TERMICA LISA 100X50 716UND CX 10 RL	cx	0,00	298,80
+757222	EMBALAGENS	EMB PLAST P/ MASSA 250UN R041	cx	1,77	313,66
+757223	EMBALAGENS	TAMPA PLAST MASSA BCA250UN REF	cx	1,79	234,93
+758976	EMBALAGENS	EMB PLAST P/ MASSA MAMMA 250 UN REF 042	cx	1,00	556,35
+759066	EMBALAGENS	PORTA BEBIDAS FARDO C/ 50	fd	1,18	11,38
+759059	EMBALAGENS	LACRE SACO TORRADA SPOL ROL C/ 2000 UNID	und	1,00	21,73
+500223	EMBALAGENS	POTE MOLHO G695 CX 700 UND	cx	1,00	131,66
+759202	EMBALAGENS	CAIXA INTERNA FORNO 450G 200UND	cx	1,00	304,73
+759299	EMBALAGENS	SACO TALHER PAPEL SPOL 15CM CX 1000 UND	cx	1,04	36,65
+757070	INFORMATIVOS	ETIQUETA VALIDADE TRIGO RL 2500UN	un	1,04	42,40
+757253	INFORMATIVOS	TABELA HIGIENIZACAO DAS MAOS	un	1,00	6,33
+758763	LATICINIOS	QJ PARMESAO PECA (APROX 6KG)	kg	1,16	64,58
+759103	LATICINIOS	RICOTA DE BUFALA PCT 4X320G	pt	1,01	27,10
+759793	LATICINIOS	QJ PARMESAO SACHE VIGOR CX 100X10G	cx	4,81	98,36
+759100	MATERIAL DE CONSUMO	CREMEIRA ALUMINIO 300ML	und	0,00	34,75
+757022	MATERIAL DE LIMPEZA - LEVE	PULVERIZADOR C/ BOMBA 500ML	un	1,00	8,72
+757073	MATERIAL DE LIMPEZA - LEVE	FIBRA LIMP MULTIUSO VERDE 5UN	pct	1,00	8,56
+757095	MATERIAL DE LIMPEZA - LEVE	LUVA LATEX PAR AMARELA SOFT (IMPORTADO)	pt	1,75	3,69
+757113	MATERIAL DE LIMPEZA - LEVE	PA P/ LIXO CABO LONGO	un	1,00	7,00
+757116	MATERIAL DE LIMPEZA - LEVE	PANO MULTIUSO RL 28 CM X 300 M	rl	1,00	128,26
+757151	MATERIAL DE LIMPEZA - LEVE	SACO LIXO PRETO 100X200 LT	fd	1,09	35,82
+757152	MATERIAL DE LIMPEZA - LEVE	SACO LIXO PRETO 100X40LT	fd	1,00	18,84
+757153	MATERIAL DE LIMPEZA - LEVE	SACO LIXO PRETO 100X60LT	pt	1,00	14,82
+757160	MATERIAL DE LIMPEZA - LEVE	SACO LIXO PRETO 100X250LT	pt	1,00	67,07
+757173	MATERIAL DE LIMPEZA - LEVE	TOUCA BRANCA DESC CX 100UNID	pt	1,04	15,28
+757176	MATERIAL DE LIMPEZA - LEVE	VASSOURA NYLON NOVICA	un	0,00	7,65
+757177	MATERIAL DE LIMPEZA - LEVE	VASSOURA PARA BANCADA	un	1,00	5,44
+757272	MATERIAL DE LIMPEZA - LEVE	LIXEIRA PLAST C/ PEDAL 72L REF299	un	0,00	107,40
+757281	MATERIAL DE LIMPEZA - LEVE	RODO DE ALUMINIO IMPORTADO	un	1,00	70,39
+757284	MATERIAL DE LIMPEZA - LEVE	SACO LIXO PRETO 100X100LT	pt	1,47	26,90
+757443	MATERIAL DE LIMPEZA - LEVE	ESPONJA FIBRACO 3M-5UN	pt	1,45	8,62
+758430	MATERIAL DE LIMPEZA - LEVE	BOBINA PICOTADA 30X40 500 UND	pt	1,00	42,84
+758445	MATERIAL DE LIMPEZA - LEVE	LUVA LATEX PAR VERDE SOFT LIMP	un	1,00	6,46
+758451	MATERIAL DE LIMPEZA - LEVE	AVENTAL DESCARTAVEL 100UN	pt	1,00	29,92
+758509	MATERIAL DE LIMPEZA - LEVE	PAPEL TOALHA 20,3X20 1000UN	pt	7,66	15,80
+758539	MATERIAL DE LIMPEZA - LEVE	LUVA PROCEDIMENTO MOLHOS CA:16460	un	1,00	113,31
+757011	MATERIAL DE LIMPEZA - LEVE	ALCOOL LIQUIDO 70GL CX 12X1LT	cx	1,00	81,04
+758937	MATERIAL DE LIMPEZA - LEVE	PASTILHA FORNO DE CONSERVACAO BALDE C/ 150 UNDS (IMPORTADO)	bd	1,00	564,56
+758938	MATERIAL DE LIMPEZA - LEVE	BORRACHA FORNO XS UND (IMPORTADO)	un	1,00	378,59
+759137	MATERIAL DE LIMPEZA - LEVE	REDE PARA CABELO PCT 10 UN	pct	0,00	22,70
+758360	MATERIAL DE LIMPEZA - PESADA	SUMA LUBE 2 L	bb	1,00	56,64
+759663	MATERIAL DE LIMPEZA - PESADA	CIF DESENGORDURANTE CONCENTRADO 5L	bb	1,00	72,03
+759664	MATERIAL DE LIMPEZA - PESADA	CIF DESINCRUSTANTE 5L	bd	1,00	54,23
+759665	MATERIAL DE LIMPEZA - PESADA	CIF DESINFETANTE HORTIFRUTI 1L	bb	1,12	10,71
+759667	MATERIAL DE LIMPEZA - PESADA	CIF DET LAVAGEM MEC DE LOUCAS 5L	bb	1,00	130,41
+759668	MATERIAL DE LIMPEZA - PESADA	CIF DETERGENTE LIQ CONCENTRADO SEM PERFUME 7L	bb	1,03	115,83
+759669	MATERIAL DE LIMPEZA - PESADA	CIF SECANTE LAVAGEM MEC DE LOUCAS 5L	bb	0,00	110,38
+759672	MATERIAL DE LIMPEZA - PESADA	REXONA SAB LIQ ANTIBACTERIANO CIF SEM PERFUME 2L	bb	1,50	26,62
+759691	MATERIAL DE LIMPEZA - PESADA	DISPENSER P ALCOOL EM GEL E SABONETE LIQUIDO	un	1,50	55,48
+759706	MATERIAL DE LIMPEZA - PESADA	SPRAY GATILHO PARA PULVERIZADOR	und	3,00	7,88
+759707	MATERIAL DE LIMPEZA - PESADA	PULVERIZADOR COM SPRAY 1L	und	0,00	10,92
+759708	MATERIAL DE LIMPEZA - PESADA	VALVULA PUMP PROFISSIONAL 30ML P/ GL 5L	und	2,00	47,66
+759709	MATERIAL DE LIMPEZA - PESADA	VALVULAS PUMP 5ML P/ GL 5L	und	0,00	8,12
+759710	MATERIAL DE LIMPEZA - PESADA	FRASCO 1L C/ TAMPA PUSH	und	0,00	5,16
+759753	MATERIAL DE LIMPEZA - PESADA	CANECA DOSADORA PLASTICA	un	1,50	2,05
+758528	PRATOS, TALHERES E BOWLS	COLHER SOB INDIV PRETO CX 1000	cx	1,00	139,72
+758667	PRATOS, TALHERES E BOWLS	PRATO FUNDO C/ABA BAMB SPOL 23/12UN	cx	1,00	186,25
+758668	PRATOS, TALHERES E BOWLS	PRATO QUAD SOB NOVA ARTE 12 UN 19,5 CM	cx	0,00	187,93
+758670	PRATOS, TALHERES E BOWLS	PRATO BASE POLPETONE NOVA ARTE 860226	cx	0,00	183,74
+758672	PRATOS, TALHERES E BOWLS	TRAVESSA QUAD MASSA MAMMA GRATINAR CX 6 UND	cx	0,00	209,74
+758673	PRATOS, TALHERES E BOWLS	TRAV.QUADR LASAGNA E POLPETONE 12 UND-54282	cx	0,00	198,53
+758786	PRATOS, TALHERES E BOWLS	PRATO COUPLE SPOL CX 12 UNID	cx	1,00	334,93
+790471	SOBREMESAS	NUTELLA FD 6X650GR IMPORTADO	cx	0,00	209,73
+759125	SOBREMESAS	PALHA ITALIANA CONG CX 28 X 0,065G / 1,82KG	cx	1,03	83,60
+132103	TERMOMETROS / MEDIDORES	TERMOMETRO TIPO ESPETO C/ CERTIFICADO	un	0,00	126,44
+758448	TERMOMETROS / MEDIDORES	TERMOMETRO INFRAV CALIBRADO UN	un	0,00	338,54
+757040	UNIFORMES	SAPATO ATEND PRETO N40	pa	1,00	79,53
+757183	UNIFORMES	SAPATO ATEND PRETO N39	pa	1,00	79,53
+757235	UNIFORMES	SAPATO ATEND PRETO N35	pa	1,00	79,53
+757236	UNIFORMES	SAPATO ATEND PRETO N36	pa	1,00	79,53
+757355	UNIFORMES	SAPATO ATEND PRETO N37	pa	1,25	79,53
+757604	UNIFORMES	SAPATO ATEND PRETO N38	pa	1,00	79,53
+758386	UNIFORMES	SAPATO ATEND PRETO N41	pa	0,00	79,53
+758387	UNIFORMES	SAPATO ATEND PRETO N42	pa	0,00	79,53
+758388	UNIFORMES	SAPATO ATEND PRETO N43	pa	0,00	79,53
+758389	UNIFORMES	SAPATO ATEND PRETO N34	pa	1,00	79,53
+758561	UNIFORMES	SAPATO ATEND PRETO N44	pa	0,00	79,53
+758562	UNIFORMES	SAPATO ATEND PRETO N45	pa	0,00	79,53
+132107	UTENSILIOS	MANGA DESC CONFEITO C/ 50 UNID	pt	4,00	27,40
+132115	UTENSILIOS	LACRE P/ CHOCOLATE PCT 100 UNI	pt	2,00	14,68
+756994	UTENSILIOS	ABRIDOR DE LATA INOX	un	0,00	5,58
+757009	UTENSILIOS	BARRA MAGNETICA 33CM - M13MKS	un	0,00	43,70
+757025	UTENSILIOS	CACAROLA FUNDA 40CM 25 L	un	0,00	1.373,15
+757067	UTENSILIOS	RASPADOR MASTER INOX 24672/185	un	0,00	46,54
+757107	UTENSILIOS	MOEDOR DE PIMENTA REF104	un	1,00	158,32
+757122	UTENSILIOS	PEDRA AFIAR GRAO 120/240	un	0,00	46,81
+757123	UTENSILIOS	PEDRA REFRATARIA BEGE FORNO 35X32	un	0,00	177,39
+757136	UTENSILIOS	RALADOR INOX 4 FACES 2202/327	un	0,00	47,02
+757138	UTENSILIOS	RECIPIENTE PLAST BOTELLA 762/40	un	4,00	8,02
+757184	UTENSILIOS	BANDEJA ALIMENTO REF342	un	2,00	15,36
+757263	UTENSILIOS	ESCORREDOR MASSA 1/4 40CM	un	0,00	681,16
+757268	UTENSILIOS	FRIGIDEIRA INOX REF 62636/261 - SEM FUNDO TRIPLO	un	0,00	142,97
+757269	UTENSILIOS	CUBA INOX (FUNDA) 53X33 61051/060	un	0,00	87,00
+757279	UTENSILIOS	RECIP PLAST VAC FREEZER 460/2	un	3,75	21,37
+757280	UTENSILIOS	ORGANIZADOR TOP STOCK REF 970	un	0,00	55,37
+757307	UTENSILIOS	PEGADOR GELO INGR 63800/610/11	un	5,00	8,90
+757318	UTENSILIOS	CANUDO MOLHO (B.CHAMPAG 61218)	un	0,00	137,13
+757605	UTENSILIOS	CANUDO PEQ (B.GELO-61219/140)	un	0,00	94,24
+757765	UTENSILIOS	FACA INOX 26CM REF 24609/080	un	1,00	111,07
+757884	UTENSILIOS	PA PARA GELO INOX 2202/362	un	0,00	49,69
+757886	UTENSILIOS	ACENDEDOR DE GAS	un	0,00	22,81
+757903	UTENSILIOS	JARRA GRADUADA 1LT REF 202 (IMPORTADO)	un	0,00	18,58
+757979	UTENSILIOS	LIXEIRA PLAST C/ PEDAL 36 L REF298/01	un	0,00	76,10
+758152	UTENSILIOS	ORGANIZADOR P/ PANE REF 955	un	4,00	27,00
+758289	UTENSILIOS	GN 1/6 TRANSP 64CW135 - 10CM/1,5L (IMPORTADO)	un	0,00	26,68
+758290	UTENSILIOS	GN 1/9 TRANSP 94CW135 - 10 CM/0,85L (IMPORTADO)	un	0,00	19,96
+758293	UTENSILIOS	TAMPA GN 1/9 BRANCA 90PPCWSC438 (IMPORTADO)	un	1,00	15,99
+758310	UTENSILIOS	CORTADOR DE BAG VERMELHO	un	1,89	23,57
+758319	UTENSILIOS	ESCORREDOR DE MASSA RETAGUARDA	un	0,00	504,24
+758487	UTENSILIOS	FITA MEDICAO CLORO CX 6UNID BR800001000 (IMPORTADO)	cx	0,00	224,70
+758538	UTENSILIOS	CESTA TEFLON 215X280 MM	un	1,00	133,69
+758559	UTENSILIOS	BOWL INOX PARA SALADA 26CM	un	0,00	34,89
+758564	UTENSILIOS	TAMPA GN 1/6 BRANCA 60PPCWSC438 (IMPORTADO)	un	5,00	13,81
+758572	UTENSILIOS	TAMPA CN 1/2 TRANSP FLIP TOP 20CWL135 (IMPORTADO)	un	0,00	109,35
+758573	UTENSILIOS	DRENO 1/2 TRANSP 20CWD135 (IMPORTADO)	un	2,00	30,85
+758574	UTENSILIOS	ORGANIZADOR PARA CARNES GRANDE GN 1/2 REF 24CW135	un	0,00	62,98
+758579	UTENSILIOS	DRENO 1/3 TRANSP 30CWD135 (IMPORTADO)	un	2,00	17,03
+758584	UTENSILIOS	GN 1/3 TRANSP 34CW135 - 10CM / 3,6L (IMPORTADO)	un	2,00	50,60
+790177	UTENSILIOS	PORTA QUEIJO RALADO (GERGELIM) 1604/000	un	2,33	25,96
+790307	UTENSILIOS	GARRAFA MOLHOS FIFO 710ML (IMPORTADO) FFFIFOCB24	un	0,00	36,38
+758608	UTENSILIOS	TAMPA GN 1/3 TRANSP PEGADOR 30CWCH135 (IMPORTADO)	cx	2,00	31,66
+758676	UTENSILIOS	CONCHA INOX - CABO RETO 59ML	und	1,00	40,54
+758644	UTENSILIOS	BANDEJA PLASTICA PRETA 49X28CM	un	0,00	26,41
+758688	UTENSILIOS	GN DE INOX 1 1X 65 MM PERFURADA GN 11	un	0,00	138,54
+758691	UTENSILIOS	TABUA PLAST CORTE CARNE 30X60 AMARELA	un	0,00	98,36
+758701	UTENSILIOS	MOLHEIRA ELIPSE PRETA C/TAMPA 750ML CX 12	cx	0,00	147,55
+758711	UTENSILIOS	ESPATULA SILICONE APRECIATTA 25781/100	un	0,00	34,84
+758719	UTENSILIOS	CACAROLA RASA ACO INOX 53/241	un	0,00	209,12
+758731	UTENSILIOS	CUBA ACO INOX 1/1 20MM S/ALCA 61051/020	un	0,00	93,95
+758723	UTENSILIOS	FACA LEGUMES INOX 3 PROFISSIONAL	un	0,00	18,94
+758729	UTENSILIOS	FACA CARNE INOX 8 PROFISSIONAL 24609/088	und	1,25	77,44
+758721	UTENSILIOS	PINCEL SILICONE 27,5X 4,5 CM PRETO	un	1,00	13,55
+500055	UTENSILIOS	GN DE INOX 1/3 X 65MM - ATS1032	cx	0,00	23,18
+500068	UTENSILIOS	PASSADOR CHINOY 21CM	un	0,00	239,35
+758844	UTENSILIOS	BICO DOSADOR ACO INOX PCT 1UND	und	0,00	11,78
+758886	UTENSILIOS	FRIGIDEIRA P/ TAPIOCA/OMELETE 18CM	un	0,00	22,78
+758887	UTENSILIOS	TACHO DEC N 06	un	0,00	11,51
+758910	UTENSILIOS	TAMPA MOLHEIRA ELIPSE CX 12 UNID - MET 3870T	cx	0,00	69,44
+758951	UTENSILIOS	RALADOR INOX IMPORTADO	und	0,00	355,47
+758992	UTENSILIOS	TAMPA PARA TACHO DEC N06	un	5,00	2,60
+759061	UTENSILIOS	TABUA POLIE CORTE 15X30X50 BRANCA	un	0,00	88,73
+759063	UTENSILIOS	TABUA POLIE CORTE 15X30X50 VERMELHA	un	0,00	100,63
+759064	UTENSILIOS	TABUA POLIE CORTE 15X30X50 VERDE	und	1,00	100,72
+759065	UTENSILIOS	TABUA POLIE CORTE 15X30X50 AMARELA	und	0,00	100,53
+759104	UTENSILIOS	PEGADOR INOX 21CM 63800/622	und	0,00	11,34
+759117	UTENSILIOS	ORGANIZADOR REF. 70800	un	0,00	43,26
+759511	UTENSILIOS	DOLMA CAIXA FEMININO P	un	1,00	100,12
+759512	UTENSILIOS	DOLMA CAIXA MASCULINO P	un	0,00	100,12
+759515	UTENSILIOS	DOLMA CAIXA FEMININO M	un	1,00	100,12
+759516	UTENSILIOS	DOLMA CAIXA MASCULINO M	un	0,00	100,12
+759517	UTENSILIOS	DOLMA CAIXA FEMININO G	un	1,50	100,12
+759518	UTENSILIOS	DOLMA CAIXA MASCULINO G	un	1,00	100,12
+759651	UTENSILIOS	FRIGIDEIRA PROFESSIONAL ACO FUNDO TRIPLO 26CM 2,2L	un	1,00	190,66
+`;
+
+const MAGAZINNO_KONI_RAW = `
+	BEBIDAS	SUCO INT DE LIMAO CONG FD 2 X 4,5L	fd	1,00	120,31
+500329	BEBIDAS	CHA MATE VEMAT SOLUVEL 500G	pt	1,00	144,03
+790015	CEREAIS / TEMPEROS / CONDIMENT	GERGELIM PRETO PCT 1KG	pt	1,09	36,10
+790278	CEREAIS / TEMPEROS / CONDIMENT	ARROZ GRAO LONGO FARDO 30KG	fd	0,00	264,44
+790616	CEREAIS / TEMPEROS / CONDIMENT	PIMENTA DO REINO BRANCA EM PO PCT 200G (IMPORTADO)	pct	1,00	14,95
+759678	CEREAIS / TEMPEROS / CONDIMENT	OVO INT CAGE FREE DESIDRATADO EM PO 720G	und	1,38	50,22
+790758	CEREAIS / TEMPEROS / CONDIMENT	FARINHA DE TRIGO S/ FERMENTO FD 10X1KG	fd	0,00	41,32
+759840	CEREAIS / TEMPEROS / CONDIMENT	CHIPS DE COCO MEGA CROCANTE CX 12 X 335G/4,02KG (BONIFICADO)	cx	1,00	368,70
+759871	CEREAIS / TEMPEROS / CONDIMENT	ACUCAR LIVRE FD 10KG	fd	0,00	50,84
+790813	CEREAIS / TEMPEROS / CONDIMENT	CEBOLA CROCANTE CX 10 X 500G / 5KG	cx	1,00	276,70
+790829	CEREAIS / TEMPEROS / CONDIMENT	CHIPS DE BATATA DOCE DESIDRATADA CX 2 X 1KG / 2KG	cx	1,00	169,26
+759776	CONSERVAS	OLEO DE SOJA LIVRE CX 20 X 900ML / 18L	cx	0,00	193,80
+759195	DESCARTAVEIS	LUVA VINILFLEX S/PO PRETA (GG) PCT 100UN	pt	5,00	24,77
+759207	DESCARTAVEIS	LUVA VINILFLEX S/PO (G) PCT 100UN	cx	1,29	23,74
+790694	DESCARTAVEIS	TAMPA POTE POKE 500ML CX 240 UND	cx	1,25	170,98
+790706	DESCARTAVEIS	POTE POKE 500ML BRANCO LISO CX 240 UND	cx	1,32	338,78
+790745	DESCARTAVEIS	COPO PAPEL 300ML CX 2000 KONI NOVA ARTE	cx	1,00	536,50
+759825	DESCARTAVEIS	GUARDANAPO PAPEL EMB TRIGO 30X15 CX 2000UN	cx	0,00	168,00
+770045	DESCARTAVEIS	BOBINA PDV TERM 80X100M CX 12UN BRANCA	cx	1,00	91,21
+790824	DESCARTAVEIS	BOBINA PDV TERM 80X100M CX 12UN KONI	cx	0,00	95,75
+790833	DESCARTAVEIS	GARRAFINHA REDONDA PET 500ML FD 100UN	fd	0,00	139,36
+790402	EMBALAGENS	CAIXA GRANDE NOVA PCT 200 UND GO KONI	cx	1,17	213,46
+790638	EMBALAGENS	DIV. PEQUENA PT 250 UND	pt	1,00	28,79
+790639	EMBALAGENS	DIV. MEDIA PT 250 UND	pt	1,16	41,43
+790640	EMBALAGENS	DIV. GRANDE PT 250 UND	pt	1,04	41,48
+790701	EMBALAGENS	SACO SANFONADO 28X32 SEM LOGO PT 1000UN	pct	1,00	64,16
+400030	EMBALAGENS	LACRE TRIGO RL 2000UN	rl	1,06	47,78
+759732	EMBALAGENS	SACO DARK PCT C/100	pt	3,55	58,76
+790770	EMBALAGENS	ROUPINHA ONIGUIRI KONI PCT 500UN	pct	0,00	135,00
+790771	EMBALAGENS	ADESIVO ONIGIRI COUCHE 4CM KONI RL 600UND	rl	1,00	34,66
+790776	EMBALAGENS	SACO KRAFT KONI TAM P PCT 200UN	pt	2,67	94,94
+790780	EMBALAGENS	SACO KONI NOVA ARTE PCT 100UN	pt	1,40	71,30
+790781	EMBALAGENS	EMB MINI KRAFT NOVA ARTE KONI PT 100 UND	pt	1,03	76,11
+790782	EMBALAGENS	EMB PEQUENA KRAFT NOVA ARTE KONI PT 50 UND	pt	3,61	47,01
+790783	EMBALAGENS	EMB MEDIA KRAFT NOVA ARTE KONI PT 50 UND	pt	3,76	63,10
+790784	EMBALAGENS	EMB GRANDE KRAFT NOVA ARTE KONI PT 50 UND	pt	1,88	65,23
+790785	EMBALAGENS	EMB MINI YAKISOBA KRAFT NOVA ARTE KONI PT 80 UND	pt	1,11	85,19
+790786	EMBALAGENS	EMB YAKISOBA KRAFT NOVA ARTE KONI PT 80 UND	pt	2,23	90,16
+780422	INDEFINIDO	FOLHAS DE ALGA GOLD CX 20X50 FLS (IMPORTADO)	cx	1,00	706,37
+790055	INSUMOS IMPORTADOS KONI	WASABI PCT 1KG	cx	1,00	45,10
+790568	INSUMOS IMPORTADOS KONI	ERVILHA WASABI PCT 200 G (IMPORTADO)	pct	1,41	13,88
+790757	INSUMOS IMPORTADOS KONI	ALGA YAKINORI P/ ONIGUIRI COM FILME 100FLS	pct	1,00	132,92
+790705	INSUMOS KONI	MAC YAKISSOBA ALFA 20X500G	cx	1,31	89,00
+790614	LATICINIOS	CREAM CHEESE POLENGHI CX 12 X 400G / 4,8KG	cx	4,08	122,78
+758473	MATERIAL DE LIMPEZA - LEVE	REFIL RODO IMPORTADO	un	0,00	24,51
+759132	MATERIAL DE LIMPEZA - LEVE	LUVA LATEX PAR AZUL SOFT LIMP	und	2,00	5,65
+770075	MATERIAL DE LIMPEZA - LEVE	ESPONJA ROSA PT 3UN	pt	0,00	9,22
+759122	MATERIAL DE LIMPEZA - PESADA	GALAO ALCOOL GEL 5L	gl	1,00	55,01
+759752	MATERIAL DE LIMPEZA - PESADA	CIF ULTRA BRANQ ALCAL CLORADO 5L	bb	1,31	92,37
+770056	MATERIAL DE LIMPEZA - PESADA	DOVE SABONETE CIF LIQUIDO ORIGINAL 2L	bb	0,00	21,67
+760172	MOLHOS	MOLHO YAKISOBA 7X0,5 KG - 3,5KG	cx	6,54	50,78
+790539	MOLHOS	SWEET CHILI BB 700 ML	und	1,18	32,96
+760246	MOLHOS	MOLHO PARA ARROZ FRITO REFRIG 4X0,5KG - 2KG	cx	1,23	23,97
+760245	MOLHOS	MOLHO MARINADA ASIATICA	cx	1,63	21,62
+790648	MOLHOS	MOLHO PIMENTA SRIRACHA 482 ML (IMPORTADO)	un	1,04	37,29
+790697	MOLHOS	SHOYU TRADICIONAL BLISTER CX 72X25ML	cx	2,51	28,14
+790741	MOLHOS	MOLHO DE LARANJA CX 12 X 250G / 3KG	cx	1,00	127,20
+790744	MOLHOS	SHOYU SUAVE BLISTER CX 72X25 ML	cx	1,00	28,14
+790760	MOLHOS	MOLHO DE ARROZ CX 12 X 1,01L	CX	2,15	92,48
+760422	MOLHOS	MOLHO TARE AROMATICO CIB REFR CX 7X0,500 / 3,5KG	cx	1,17	53,38
+790766	MOLHOS	MOLHO TONKATSU MARUITI 1L	un	1,50	22,95
+790801	MOLHOS	MAIONESE KEWPIE 450G (IMPORTADO)	un	1,00	40,06
+790495	PESCADOS	PEDACOS DE PEIXES CONG CX 10KG IMPORTADO	cx	4,02	686,80
+790681	PESCADOS	PELE DE SALMAO CONG GNL BP CX 6KG (IMPORTADO)	cx	1,02	48,25
+500312	PESCADOS	FILE TILAPIA 130-180 IQF 11KG	cx	1,29	499,50
+790729	PESCADOS	CAMARAO 61/70 PED PT 2 KG (269/396 UN/KG)	pt	3,10	122,69
+790740	PESCADOS	FILE SALMAO CONG CX 12,5 KG (IMPORTADO)	cx	0,00	1.129,85
+790802	PESCADOS	OVAS DE MASSAGO LARANJA CONG CX 4 X 500G / 2KG (IMPORTADO)	cx	1,00	64,95
+500266	SOBREMESAS	PUDIM LEITE CONDENSADO 8 X 100G	cx	0,00	31,42
+759062	UTENSILIOS	TABUA POLIE CORTE 15X30X50 AZUL	un	1,00	98,15
+790649	UTENSILIOS	FRIGIDEIRA ALUM ANTD COM FUNDO TRIPLO 20888/026	und	1,12	182,35
+790751	UTENSILIOS	GARFO MESA VICTORIA S/LOGO CX 12 UN(IMPORTADO)	cx	0,00	40,32
+790752	UTENSILIOS	FACA CHURRASCO VICTORIA S/LOGO CX 12UN(IMPORTADO)	cx	2,00	30,48
+790735	VEGETAIS CONGELADOS	EDAMAME EM GRAOS CONG 10X1KG (IMPORTADO)	cx	1,00	295,33
+759462	AZEITE E VINAGRE	AZEITE COLLE DEL TRUFA BRANCA 250ML (IMPORTADO)	cx	1,13	61,03
+757142	BEBIDAS	REFRESCO LARANJA 1KG	pt	1,17	8,97
+757556	BEBIDAS	REFRESCO UVA 1KG	pt	1,18	8,97
+758532	BEBIDAS	REFRESCO MARACUJA 1KG	pt	1,17	9,05
+757111	CAMPANHA GRELHADOS	ORGANIZADOR TOMATE REF920 VISTA	un	1,50	38,73
+758582	CAMPANHA GRELHADOS	TAMPA ORGA DESCONG REF 1826CCW13	un	0,00	145,25
+758677	CARNES / PROTEINAS	FILE DE FRANGO CONG CX 12 X 1 KG / 12KG	cx	1,92	192,59
+759276	CARNES / PROTEINAS	CORACAO DE ALCATRA MATURATTA APROX 9 A 20 KGS CONG	kg	0,00	60,13
+757751	CEREAIS / TEMPEROS / CONDIMENT	SAL REFINADO 1KG	pt	3,50	1,43
+790014	CEREAIS / TEMPEROS / CONDIMENT	GERGELIM BRANCO PCT 1KG	pt	1,38	18,97
+790096	CEREAIS / TEMPEROS / CONDIMENT	FARINHA DE ROSCA PANKO WP 1KG (IMPORTADO)	pt	6,81	15,94
+757026	CEREAIS / TEMPEROS / CONDIMENT	CAFE A VACUO - 500GR	cx	2,19	34,00
+780189	CEREAIS / TEMPEROS / CONDIMENT	FARINHA TEMPURA 500G	un	1,75	9,95
+780066	CONSERVAS	OLEO DE GERGELIM TORRADO 1L	gf	1,00	69,37
+757155	DESCARTAVEIS	SACOLA VIAGEM PLAST 38X48C/1000 UND	pt	1,00	47,75
+758390	DESCARTAVEIS	BOBINA BALANCA TOLEDO RL 697 UND	rl	7,05	5,39
+758500	DESCARTAVEIS	SACO TRANSP MASSA 20X25 1000UND	pt	1,70	67,00
+790023	DESCARTAVEIS	NOZUKI (BERCO DE SHOYU) 1000UN (IMPORTADO)	cx	1,02	63,49
+790350	DESCARTAVEIS	CLIP HASHI PCT 500 UNID	pt	1,00	138,63
+758628	DESCARTAVEIS	TACA E SUPORTE CRISTAL CS 50UN	cx	0,00	80,85
+790443	DESCARTAVEIS	GARFO PRETO GN PR CX 150UND	cx	1,00	77,50
+790562	DESCARTAVEIS	PAPEL PARA BANDEJA PRETA KONI 24X35 PCT 1000 UND	pac	1,05	85,30
+790563	DESCARTAVEIS	PAPEL PARA BANDEJA LARANJA KONI 20X30 PCT 1000 UNID	pt	1,00	85,30
+758954	DESCARTAVEIS	CANUDO PAPEL EMBAL CX/ 3000	cx	0,00	252,00
+759159	DESCARTAVEIS	BOBINA PDV TERM 80X100M 16UN BRANCA	cx	1,00	121,61
+790652	DESCARTAVEIS	ETQ BOPP DESC SALMAO R1 50X30X1 RL 2727UN	rl	0,00	74,83
+790661	DESCARTAVEIS	HASHI KISSO PT 100UN IMPORTADO	pct	2,47	14,79
+500286	DESCARTAVEIS	TAMPA BRANCA GARRAFINHA FD 100	fd	1,00	18,20
+500307	DESCARTAVEIS	GARRAFINHA QUADRADA PET 300 ML FD 120 UND	fd	1,00	131,54
+790375	EMBALAGENS	CAIXA MEDIA PCT 200 UND GO KONI	pt	1,00	189,29
+790379	EMBALAGENS	CAIXA YAKISOBA 700ML PCT 200 UND GO KONI	pt	1,08	165,02
+759066	EMBALAGENS	PORTA BEBIDAS FARDO C/ 50	fd	1,81	11,14
+759059	EMBALAGENS	LACRE SACO TORRADA SPOL ROL C/ 2000 UNID	und	0,00	26,50
+500223	EMBALAGENS	POTE MOLHO G695 CX 700 UND	cx	1,00	110,30
+780031	INDEFINIDO	PASTA MISSO 1KG	un	1,00	16,90
+757253	INFORMATIVOS	TABELA HIGIENIZACAO DAS MAOS	un	0,00	6,53
+790053	INSUMOS IMPORTADOS KONI	MASSA P/ ROL PRIM PCT 30 FLS (IMPORTADO)	pt	4,68	10,80
+790383	INSUMOS KONI	GENGIBRE 1 KG	pt	1,30	18,38
+790036	LOGOMARCADOS KONI	ANEL KONI LARANJA PCT 500 UN	pt	1,14	27,55
+790367	LOGOMARCADOS KONI	HASHI GO KONI CX 3000 UN (IMPORTADO)	cx	1,00	451,39
+790450	LOGOMARCADOS KONI	HASHI PRETO CX 3000 UND IMPORTADO	cx	1,00	468,79
+132051	MATERIAL DE LIMPEZA - LEVE	BALDE 8 LITROS	un	1,50	10,62
+757022	MATERIAL DE LIMPEZA - LEVE	PULVERIZADOR C/ BOMBA 500ML	un	4,00	8,72
+757073	MATERIAL DE LIMPEZA - LEVE	FIBRA LIMP MULTIUSO VERDE 5UN	pct	3,50	6,77
+757095	MATERIAL DE LIMPEZA - LEVE	LUVA LATEX PAR AMARELA SOFT (IMPORTADO)	pt	2,00	3,69
+757116	MATERIAL DE LIMPEZA - LEVE	PANO MULTIUSO RL 28 CM X 300 M	rl	1,00	128,26
+757177	MATERIAL DE LIMPEZA - LEVE	VASSOURA PARA BANCADA	un	0,00	5,75
+757281	MATERIAL DE LIMPEZA - LEVE	RODO DE ALUMINIO IMPORTADO	un	1,00	67,76
+758430	MATERIAL DE LIMPEZA - LEVE	BOBINA PICOTADA 30X40 500 UND	pt	0,00	42,84
+758445	MATERIAL DE LIMPEZA - LEVE	LUVA LATEX PAR VERDE SOFT LIMP	un	2,00	5,72
+758451	MATERIAL DE LIMPEZA - LEVE	AVENTAL DESCARTAVEL 100UN	pt	1,03	29,92
+758509	MATERIAL DE LIMPEZA - LEVE	PAPEL TOALHA 20,3X20 1000UN	pt	8,99	12,15
+757011	MATERIAL DE LIMPEZA - LEVE	ALCOOL LIQUIDO 70GL CX 12X1LT	cx	1,00	74,95
+758937	MATERIAL DE LIMPEZA - LEVE	PASTILHA FORNO DE CONSERVACAO BALDE C/ 150 UNDS (IMPORTADO)	bd	0,00	564,56
+758938	MATERIAL DE LIMPEZA - LEVE	BORRACHA FORNO XS UND (IMPORTADO)	un	1,00	378,59
+759137	MATERIAL DE LIMPEZA - LEVE	REDE PARA CABELO PCT 10 UN	pct	0,00	22,70
+758360	MATERIAL DE LIMPEZA - PESADA	SUMA LUBE 2 L	bb	0,00	57,08
+759663	MATERIAL DE LIMPEZA - PESADA	CIF DESENGORDURANTE CONCENTRADO 5L	bb	1,17	93,92
+759664	MATERIAL DE LIMPEZA - PESADA	CIF DESINCRUSTANTE 5L	bd	1,00	59,55
+759665	MATERIAL DE LIMPEZA - PESADA	CIF DESINFETANTE HORTIFRUTI 1L	bb	1,33	13,91
+759667	MATERIAL DE LIMPEZA - PESADA	CIF DET LAVAGEM MEC DE LOUCAS 5L	bb	1,00	130,41
+759668	MATERIAL DE LIMPEZA - PESADA	CIF DETERGENTE LIQ CONCENTRADO SEM PERFUME 7L	bb	1,11	147,36
+759669	MATERIAL DE LIMPEZA - PESADA	CIF SECANTE LAVAGEM MEC DE LOUCAS 5L	bb	0,00	110,38
+759672	MATERIAL DE LIMPEZA - PESADA	REXONA SAB LIQ ANTIBACTERIANO CIF SEM PERFUME 2L	bb	1,33	30,11
+759691	MATERIAL DE LIMPEZA - PESADA	DISPENSER P ALCOOL EM GEL E SABONETE LIQUIDO	un	1,00	55,48
+759706	MATERIAL DE LIMPEZA - PESADA	SPRAY GATILHO PARA PULVERIZADOR	und	4,00	7,88
+759707	MATERIAL DE LIMPEZA - PESADA	PULVERIZADOR COM SPRAY 1L	und	0,00	10,92
+759708	MATERIAL DE LIMPEZA - PESADA	VALVULA PUMP PROFISSIONAL 30ML P/ GL 5L	und	2,25	47,66
+759709	MATERIAL DE LIMPEZA - PESADA	VALVULAS PUMP 5ML P/ GL 5L	und	1,67	8,12
+759710	MATERIAL DE LIMPEZA - PESADA	FRASCO 1L C/ TAMPA PUSH	und	0,00	5,16
+759753	MATERIAL DE LIMPEZA - PESADA	CANECA DOSADORA PLASTICA	un	0,00	2,05
+790032	MOLHOS	SHOYU BB 5L (SAKURA)	bb	1,11	27,26
+790034	MOLHOS	TERIYAKI (MOLHO TARE) 5 L	bb	1,44	46,24
+790170	MOLHOS	SHOYU BB 20 L - (SAKURA)	bb	0,00	84,57
+790171	MOLHOS	SHOYU LIGHT BB 5L - (SAKURA)	bb	1,00	43,05
+790427	MOLHOS	TARE SACHET 120X18ML	cx	6,34	47,42
+758299	PESCADOS	KANI KAMA PCT 200G	pct	10,82	5,58
+790273	SOBREMESAS	MINI CASCAO CX 120 UNIDADES	cx	1,00	44,87
+790454	SOBREMESAS	DOCE DE LEITE TRAD 400 GR	pt	2,68	6,64
+790471	SOBREMESAS	NUTELLA FD 6X650GR IMPORTADO	cx	1,00	228,59
+758448	TERMOMETROS / MEDIDORES	TERMOMETRO INFRAV CALIBRADO UN	un	0,00	432,91
+757040	UNIFORMES	SAPATO ATEND PRETO N40	pa	1,00	79,53
+757183	UNIFORMES	SAPATO ATEND PRETO N39	pa	1,13	79,53
+757235	UNIFORMES	SAPATO ATEND PRETO N35	pa	1,00	79,53
+757236	UNIFORMES	SAPATO ATEND PRETO N36	pa	1,25	79,53
+757355	UNIFORMES	SAPATO ATEND PRETO N37	pa	1,00	79,53
+757604	UNIFORMES	SAPATO ATEND PRETO N38	pa	1,00	79,53
+758386	UNIFORMES	SAPATO ATEND PRETO N41	pa	1,00	79,53
+758387	UNIFORMES	SAPATO ATEND PRETO N42	pa	1,13	79,53
+758388	UNIFORMES	SAPATO ATEND PRETO N43	pa	0,00	79,53
+758389	UNIFORMES	SAPATO ATEND PRETO N34	pa	1,00	79,53
+758561	UNIFORMES	SAPATO ATEND PRETO N44	pa	0,00	79,53
+758562	UNIFORMES	SAPATO ATEND PRETO N45	pa	0,00	79,53
+132107	UTENSILIOS	MANGA DESC CONFEITO C/ 50 UNID	pt	1,17	27,40
+132115	UTENSILIOS	LACRE P/ CHOCOLATE PCT 100 UNI	pt	1,03	11,70
+132134	UTENSILIOS	DRENO 1/6 TRANSP 60CWD135 (IMPORTADO)	un	3,47	9,62
+132281	UTENSILIOS	GN1/1 TRANSP 16W135 - 15CM / 19,5L (IMPORTADO)	un	1,36	154,68
+132283	UTENSILIOS	CUBA GN1/6 2,2 LT POLI 66CW 135 (IMPORTADO)	un	1,50	34,84
+132420	UTENSILIOS	TAMPA GN 1/1 BRANCA 10PPCWSC438 (IMPORTADO)	un	1,71	56,37
+132424	UTENSILIOS	ORGANIZADOR RETANG. 3,6L REF 370/2	un	0,00	14,62
+756994	UTENSILIOS	ABRIDOR DE LATA INOX	un	0,00	5,58
+757009	UTENSILIOS	BARRA MAGNETICA 33CM - M13MKS	un	0,00	43,51
+757025	UTENSILIOS	CACAROLA FUNDA 40CM 25 L	un	0,00	1.373,15
+757122	UTENSILIOS	PEDRA AFIAR GRAO 120/240	un	1,50	47,13
+757136	UTENSILIOS	RALADOR INOX 4 FACES 2202/327	un	0,00	49,89
+757138	UTENSILIOS	RECIPIENTE PLAST BOTELLA 762/40	un	8,00	7,84
+757279	UTENSILIOS	RECIP PLAST VAC FREEZER 460/2	un	3,00	21,37
+757280	UTENSILIOS	ORGANIZADOR TOP STOCK REF 970	un	3,00	56,26
+757307	UTENSILIOS	PEGADOR GELO INGR 63800/610/11	un	0,00	8,89
+757765	UTENSILIOS	FACA INOX 26CM REF 24609/080	un	1,00	107,22
+757903	UTENSILIOS	JARRA GRADUADA 1LT REF 202 (IMPORTADO)	un	0,00	18,58
+758152	UTENSILIOS	ORGANIZADOR P/ PANE REF 955	un	2,89	27,00
+758289	UTENSILIOS	GN 1/6 TRANSP 64CW135 - 10CM/1,5L (IMPORTADO)	un	3,50	26,84
+758290	UTENSILIOS	GN 1/9 TRANSP 94CW135 - 10 CM/0,85L (IMPORTADO)	un	0,00	20,05
+758293	UTENSILIOS	TAMPA GN 1/9 BRANCA 90PPCWSC438 (IMPORTADO)	un	4,33	16,39
+758310	UTENSILIOS	CORTADOR DE BAG VERMELHO	un	0,00	23,11
+758447	UTENSILIOS	FACA P PAO/ROLLS 23082/008 UNID	un	1,00	15,06
+758487	UTENSILIOS	FITA MEDICAO CLORO CX 6UNID BR800001000 (IMPORTADO)	cx	0,00	230,29
+758559	UTENSILIOS	BOWL INOX PARA SALADA 26CM	un	0,00	35,00
+758564	UTENSILIOS	TAMPA GN 1/6 BRANCA 60PPCWSC438 (IMPORTADO)	un	2,60	13,87
+758572	UTENSILIOS	TAMPA CN 1/2 TRANSP FLIP TOP 20CWL135 (IMPORTADO)	un	0,00	110,03
+758573	UTENSILIOS	DRENO 1/2 TRANSP 20CWD135 (IMPORTADO)	un	2,00	30,86
+758574	UTENSILIOS	ORGANIZADOR PARA CARNES GRANDE GN 1/2 REF 24CW135	un	2,00	63,35
+758579	UTENSILIOS	DRENO 1/3 TRANSP 30CWD135 (IMPORTADO)	un	1,83	16,70
+758581	UTENSILIOS	ESCORREDOR GDE PARA DESCONG REF 1826CLRCW	un	0,00	256,38
+758583	UTENSILIOS	ORGANIZADOR PARA DESCONG REF18266CW13	un	0,00	265,67
+758584	UTENSILIOS	GN 1/3 TRANSP 34CW135 - 10CM / 3,6L (IMPORTADO)	un	2,33	50,76
+790083	UTENSILIOS	PRATO CEREAL YAKI 500M 10511/0038	un	10,00	7,62
+790177	UTENSILIOS	PORTA QUEIJO RALADO (GERGELIM) 1604/000	un	2,00	26,50
+790307	UTENSILIOS	GARRAFA MOLHOS FIFO 710ML (IMPORTADO) FFFIFOCB24	un	2,00	34,12
+790380	UTENSILIOS	POLVILHADOR C/ TAMPA ROSA REF 96SKRM135	un	1,00	46,26
+758608	UTENSILIOS	TAMPA GN 1/3 TRANSP PEGADOR 30CWCH135 (IMPORTADO)	cx	0,00	31,67
+758676	UTENSILIOS	CONCHA INOX - CABO RETO 59ML	und	0,00	40,59
+758691	UTENSILIOS	TABUA PLAST CORTE CARNE 30X60 AMARELA	un	0,00	98,36
+758711	UTENSILIOS	ESPATULA SILICONE APRECIATTA 25781/100	un	1,00	35,13
+758729	UTENSILIOS	FACA CARNE INOX 8 PROFISSIONAL 24609/088	und	1,33	79,16
+790436	UTENSILIOS	PRATO RETANGULAR CREME 27X10,5X2,5CM EFMEDB207	un	1,00	25,29
+790438	UTENSILIOS	TRAVESSA RETANGULAR 35X17X2CM EFMEDP103	un	4,00	47,82
+790439	UTENSILIOS	PRATO RETANG 30CM CREME EFMEDP132	un	4,00	46,91
+790440	UTENSILIOS	PRATO RETANG SUSHI 205X140X30CM CREME EFMEDP118	un	5,20	30,67
+790456	UTENSILIOS	BANDEJA LEA G CX 6(BG 2500)	cx	0,00	153,00
+790481	UTENSILIOS	MINI SALADEIRA BRANCA 9,7X9,7X8CM (IMPORTADO)	un	7,00	14,34
+790499	UTENSILIOS	FACA SUSHI YANAGIBA REF 24039 009	und	0,00	322,23
+500147	UTENSILIOS	TAMPA GN 1/2 BRANCA 20PPCWSC190 (IMPORTADO)	und	2,00	27,09
+500149	UTENSILIOS	TAMPA GN 1/3 BRANCA 30PPCWSC190 (IMPORTADO)	und	2,40	22,86
+790580	UTENSILIOS	NOZUKI MELAMINA RD PT 101BC CX 48 (IMPORTADO)	cx	1,00	163,67
+759061	UTENSILIOS	TABUA POLIE CORTE 15X30X50 BRANCA	un	0,00	108,67
+759063	UTENSILIOS	TABUA POLIE CORTE 15X30X50 VERMELHA	un	0,00	100,63
+759064	UTENSILIOS	TABUA POLIE CORTE 15X30X50 VERDE	und	0,00	98,25
+759065	UTENSILIOS	TABUA POLIE CORTE 15X30X50 AMARELA	und	1,00	97,03
+759117	UTENSILIOS	ORGANIZADOR REF. 70800	un	1,00	43,25
+790727	UTENSILIOS	TIGELA M 704 DM 650ML (IMPORTADO)	un	9,67	17,83
+790411	VEGETAIS CONGELADOS	POLPA DE AVOCADO 10X100GR	cx	1,08	39,85
+`;
+
+function guessSupplierForImported(name, cat) {
+  const n = name.toLowerCase();
+  if (n.includes('salmao') || n.includes('salmão')) return 'bom_peixe';
+  if (n.includes('tilapia') || n.includes('tilápia')) return 'frescatto';
+  if (n.includes('tempura') || n.includes('tempurá') || n.includes('perfex')) return 'reinaldo_oesa';
+  if (
+    n.includes('arroz') ||
+    n.includes('panko') ||
+    n.includes('farinha de trigo') ||
+    n.includes('margarina') ||
+    n.includes('manteiga') ||
+    n.includes('oleo de algodao') ||
+    n.includes('óleo de algodão') ||
+    n.includes('oleo de soja') ||
+    n.includes('óleo de soja') ||
+    n.includes('milho')
+  ) return 'db';
+  return 'magazinno';
+}
+
+function parseRawRows(raw, defaultSupplier = 'magazinno') {
+  return raw.split('\n').map(l => l.trim()).filter(Boolean).map((line, idx) => {
+    const cols = line.split('\t').map(c => c.trim());
+    const [code, cat, name, unit, minStr, priceStr] = cols;
+    const min = parseBRNumber(minStr);
+    const price = parseBRNumber(priceStr);
+    const itemName = name || line;
+    const itemCat = cat || 'Geral';
+    return {
+      id: Date.now() + idx + Math.floor(Math.random() * 100000),
+      code: code || '',
+      name: itemName,
+      cat: itemCat,
+      unit: unit || 'un',
+      price,
+      stock: 0,
+      min,
+      avgDaily: 0,
+      freq: 'semanal',
+      supplier: defaultSupplier === 'magazinno' ? guessSupplierForImported(itemName, itemCat) : defaultSupplier,
+      history: []
+    };
+  });
+}
+
+const INITIAL_KONI = parseRawRows(MAGAZINNO_KONI_RAW, 'magazinno');
+const INITIAL_SPOLETO = parseRawRows(MAGAZINNO_SPOLETO_RAW, 'magazinno');
+
+const STORAGE_KEY = 'gestao_insumos_pro_v5_both_stores';
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return { store: 'koni', data: { koni: INITIAL_KONI, spoleto: INITIAL_SPOLETO } };
+  return JSON.parse(raw);
+}
+
+let state = loadState();
+let currentTab = 'overview';
+
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function getItems() { return state.data[state.store] || []; }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
+function resetBase() {
+  if (!confirm('Restaurar a base padrão com as duas listas completas da Magazinno (Koni e Spoleto)? Contagens salvas serão apagadas.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = { store: state.store || 'koni', data: { koni: INITIAL_KONI, spoleto: INITIAL_SPOLETO } };
+  saveState();
+  updateStoreButtons();
+  populateFilters();
+  renderAll();
+  showToast('Base resetada com as listas de Koni e Spoleto!');
+}
+
+function switchStore(store) {
+  state.store = store;
+  saveState();
+  updateStoreButtons();
+  populateFilters();
+  renderAll();
+}
+
+function updateStoreButtons() {
+  const koni = document.getElementById('btn-store-koni');
+  const spo = document.getElementById('btn-store-spoleto');
+  if (state.store === 'koni') {
+    koni.className = 'px-4 py-1.5 rounded-md text-sm font-semibold bg-white shadow text-blue-600 transition';
+    spo.className = 'px-4 py-1.5 rounded-md text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+  } else {
+    spo.className = 'px-4 py-1.5 rounded-md text-sm font-semibold bg-white shadow text-red-600 transition';
+    koni.className = 'px-4 py-1.5 rounded-md text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  ['overview','count','order'].forEach(t => {
+    document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+    document.getElementById(`tab-${t}`).className = t === tab ? 'py-3 tab-active whitespace-nowrap' : 'py-3 text-slate-500 hover:text-slate-800 whitespace-nowrap';
+  });
+  renderAll();
+}
+
+function populateFilters() {
+  const items = getItems();
+  const cats = [...new Set(items.map(i => i.cat))].sort();
+  const catOpts = `<option value="">Todas categorias</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  document.getElementById('filter-category').innerHTML = catOpts;
+  document.getElementById('count-filter-cat').innerHTML = catOpts;
+
+  const supOpts = `<option value="">Todos fornecedores</option>` + SUPPLIERS.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('filter-supplier').innerHTML = supOpts;
+  document.getElementById('order-supplier-filter').innerHTML = supOpts;
+  document.getElementById('new-supplier').innerHTML = SUPPLIERS.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+function renderOverview() {
+  const items = getItems();
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const cat = document.getElementById('filter-category').value;
+  const sup = document.getElementById('filter-supplier').value;
+  const freq = document.getElementById('filter-freq').value;
+  const filtered = items.filter(i =>
+    (!search || i.name.toLowerCase().includes(search) || (i.code || '').toLowerCase().includes(search)) &&
+    (!cat || i.cat === cat) &&
+    (!sup || i.supplier === sup) &&
+    (!freq || i.freq === freq)
+  );
+
+  document.getElementById('kpi-cards').innerHTML = `
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs text-slate-500">Total de Itens</div><div class="text-2xl font-bold text-slate-900">${items.length}</div></div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs text-slate-500">Estoque Baixo / Zerar</div><div class="text-2xl font-bold text-amber-600">${items.filter(i => i.stock <= i.min).length}</div></div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs text-slate-500">Contagem Diária</div><div class="text-2xl font-bold text-blue-600">${items.filter(i => i.freq === 'diaria').length}</div></div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs text-slate-500">Contagem Semanal</div><div class="text-2xl font-bold text-purple-600">${items.filter(i => i.freq === 'semanal').length}</div></div>
+  `;
+
+  document.getElementById('overview-tbody').innerHTML = filtered.map(i => {
+    const daysLeft = i.avgDaily > 0 ? (i.stock / i.avgDaily).toFixed(1) : '—';
+    const isLow = i.stock <= i.min;
+    const freqBadge = i.freq === 'diaria' ? 'bg-blue-100 text-blue-700 hover:bg-blue-200' : 'bg-purple-100 text-purple-700 hover:bg-purple-200';
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="px-3 py-2 text-xs font-mono text-slate-500">${i.code || '—'}</td>
+        <td class="px-3 py-2 font-medium text-slate-900">${i.name}</td>
+        <td class="px-3 py-2 text-slate-500 text-xs">${i.cat}</td>
+        <td class="px-3 py-2"><button onclick="toggleFreq(${i.id})" class="px-2 py-0.5 rounded-full text-xs font-semibold uppercase ${freqBadge}">${i.freq === 'diaria' ? 'Diária' : 'Semanal'}</button></td>
+        <td class="px-3 py-2"><select onchange="changeSupplier(${i.id}, this.value)" class="border border-slate-200 rounded px-1.5 py-1 text-xs bg-white">${SUPPLIERS.map(s => `<option value="${s.id}" ${i.supplier === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></td>
+        <td class="px-3 py-2 text-right text-slate-700">${formatBRL(i.price)}</td>
+        <td class="px-3 py-2 text-right font-semibold ${isLow ? 'text-red-600' : 'text-slate-800'}">${i.stock} ${i.unit}</td>
+        <td class="px-3 py-2 text-right text-slate-500">${i.min}</td>
+        <td class="px-3 py-2 text-right text-slate-600">${daysLeft}</td>
+        <td class="px-3 py-2 text-center"><button onclick="deleteItem(${i.id})" class="text-slate-400 hover:text-red-600 text-xs" title="Excluir">🗑️</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function toggleFreq(id) { const item = getItems().find(i => i.id === id); if (item) { item.freq = item.freq === 'diaria' ? 'semanal' : 'diaria'; saveState(); renderOverview(); } }
+function changeSupplier(id, supId) { const item = getItems().find(i => i.id === id); if (item) { item.supplier = supId; saveState(); showToast('Fornecedor atualizado!'); } }
+function deleteItem(id) { if (!confirm('Remover este insumo?')) return; state.data[state.store] = getItems().filter(i => i.id !== id); saveState(); renderOverview(); }
+
+function renderCount() {
+  const freq = document.getElementById('count-filter-freq').value;
+  const cat = document.getElementById('count-filter-cat').value;
+  const filtered = getItems().filter(i => (!freq || i.freq === freq) && (!cat || i.cat === cat));
+  document.getElementById('count-tbody').innerHTML = filtered.map(i => `
+    <tr class="hover:bg-slate-50">
+      <td class="px-3 py-2 font-medium text-slate-900">${i.name}</td>
+      <td class="px-3 py-2 text-slate-500 text-xs">${i.cat}</td>
+      <td class="px-3 py-2 text-right text-slate-600">${i.stock} ${i.unit}</td>
+      <td class="px-3 py-2 text-right"><input id="in-${i.id}" type="number" step="0.1" placeholder="0" class="w-24 border border-slate-300 rounded px-2 py-1 text-right text-sm" /></td>
+      <td class="px-3 py-2 text-right"><input id="cur-${i.id}" type="number" step="0.1" placeholder="${i.stock}" class="w-24 border border-blue-300 rounded px-2 py-1 text-right text-sm font-medium" /></td>
+      <td class="px-3 py-2 text-right text-xs text-slate-500">${i.avgDaily > 0 ? i.avgDaily.toFixed(2) + '/d' : '—'}</td>
+    </tr>
+  `).join('');
+}
+
+function saveCounts() {
+  const days = parseFloat(document.getElementById('count-period-type').value);
+  let updated = 0;
+  getItems().forEach(i => {
+    const curEl = document.getElementById(`cur-${i.id}`);
+    const inEl = document.getElementById(`in-${i.id}`);
+    if (!curEl || curEl.value === '') return;
+    const newStock = parseFloat(curEl.value);
+    const bought = parseFloat(inEl.value) || 0;
+    const consumed = Math.max(0, (i.stock + bought) - newStock);
+    const daily = consumed / days;
+    i.history.push(daily);
+    if (i.history.length > 10) i.history.shift();
+    i.avgDaily = i.history.reduce((a,b) => a+b, 0) / i.history.length;
+    i.stock = newStock;
+    updated++;
+  });
+  saveState(); renderCount();
+  showToast(updated > 0 ? `${updated} contagem(ns) salva(s)!` : 'Preencha ao menos um campo "Tem Hoje".');
+}
+
+function renderOrder() {
+  const today = new Date().getDay();
+  document.getElementById('today-label').textContent = DAYS_PT[today];
+  document.getElementById('supplier-schedule-grid').innerHTML = SUPPLIERS.map(s => {
+    const open = s.orderDays.includes(today);
+    return `<div class="rounded-lg border p-3 ${open ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-200 opacity-75'}"><div class="flex items-center justify-between gap-2"><span class="font-semibold text-xs text-slate-900">${s.name}</span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${open ? 'bg-emerald-200 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${open ? 'HOJE' : 'FORA DO DIA'}</span></div><p class="text-[11px] text-slate-600 mt-1">${s.rule}</p></div>`;
+  }).join('');
+
+  const supFilter = document.getElementById('order-supplier-filter').value;
+  const onlyNeeded = document.getElementById('order-only-needed').checked;
+  const supMap = Object.fromEntries(SUPPLIERS.map(s => [s.id, s.name]));
+  const rows = getItems().filter(i => {
+    if (supFilter && i.supplier !== supFilter) return false;
+    const suggested = Math.max(0, Math.ceil((i.avgDaily > 0 ? i.avgDaily * 7 : i.min) - i.stock));
+    if (onlyNeeded && suggested <= 0) return false;
+    return true;
+  });
+
+  let total = 0;
+  document.getElementById('order-tbody').innerHTML = rows.map(i => {
+    const suggested = Math.max(0, Math.ceil((i.avgDaily > 0 ? i.avgDaily * 7 : i.min) - i.stock));
+    const subtotal = suggested * (i.price || 0);
+    total += subtotal;
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="px-3 py-2 text-xs font-mono text-slate-500">${i.code || '—'}</td>
+        <td class="px-3 py-2 font-medium text-slate-900">${i.name}</td>
+        <td class="px-3 py-2 text-xs text-slate-500">${supMap[i.supplier] || ''}</td>
+        <td class="px-3 py-2 text-right">${i.stock} ${i.unit}</td>
+        <td class="px-3 py-2 text-right text-slate-600">${formatBRL(i.price)}</td>
+        <td class="px-3 py-2 text-right font-semibold text-blue-600">${suggested}</td>
+        <td class="px-3 py-2 text-right"><input data-name="${i.name}" data-unit="${i.unit}" data-sup="${i.supplier}" data-price="${i.price || 0}" oninput="recalcOrderTotal()" type="number" min="0" value="${suggested}" class="w-20 border border-slate-300 rounded px-2 py-1 text-right text-sm font-medium order-qty-input" /></td>
+        <td class="px-3 py-2 text-right font-medium text-slate-800 order-subtotal">${formatBRL(subtotal)}</td>
+      </tr>
+    `;
+  }).join('') || `<tr><td colspan="8" class="px-3 py-6 text-center text-slate-400">Nenhum item encontrado com os filtros atuais.</td></tr>`;
+
+  document.getElementById('order-total-price').textContent = formatBRL(total);
+}
+
+function recalcOrderTotal() {
+  let total = 0;
+  document.querySelectorAll('.order-qty-input').forEach((el, idx) => {
+    const qty = parseFloat(el.value) || 0;
+    const price = parseFloat(el.dataset.price) || 0;
+    const sub = qty * price;
+    total += sub;
+    const cell = document.querySelectorAll('.order-subtotal')[idx];
+    if (cell) cell.textContent = formatBRL(sub);
+  });
+  document.getElementById('order-total-price').textContent = formatBRL(total);
+}
+
+function copyWhatsAppOrder() {
+  const inputs = [...document.querySelectorAll('.order-qty-input')].filter(el => parseFloat(el.value) > 0);
+  if (!inputs.length) return showToast('Nenhum item com quantidade maior que zero.');
+  const supMap = Object.fromEntries(SUPPLIERS.map(s => [s.id, s.name]));
+  const storeName = state.store === 'koni' ? 'KONI' : 'SPOLETO';
+  let text = `*PEDIDO ${storeName} — ${new Date().toLocaleDateString('pt-BR')}*\n\n`;
+  const grouped = {};
+  inputs.forEach(el => {
+    const sName = supMap[el.dataset.sup] || 'Outros';
+    const sub = (parseFloat(el.value) || 0) * (parseFloat(el.dataset.price) || 0);
+    (grouped[sName] = grouped[sName] || []).push(`• ${el.dataset.name}: ${el.value} ${el.dataset.unit}${sub > 0 ? ` (${formatBRL(sub)})` : ''}`);
+  });
+  Object.entries(grouped).forEach(([sName, list]) => { text += `*${sName}*\n${list.join('\n')}\n\n`; });
+  navigator.clipboard.writeText(text).then(() => showToast('Pedido copiado para colar no WhatsApp!'));
+}
+
+function openImportModal() {
+  document.getElementById('import-store-label').textContent = state.store === 'koni' ? 'Koni' : 'Spoleto';
+  document.getElementById('modal-import').classList.remove('hidden');
+}
+function closeImportModal() { document.getElementById('modal-import').classList.add('hidden'); }
+function runImport() {
+  const raw = document.getElementById('import-textarea').value;
+  const parsed = parseRawRows(raw, 'magazinno');
+  if (!parsed.length) return showToast('Cole ao menos uma linha válida.');
+  state.data[state.store] = [...getItems(), ...parsed];
+  saveState();
+  closeImportModal();
+  document.getElementById('import-textarea').value = '';
+  populateFilters();
+  renderAll();
+  showToast(`${parsed.length} item(ns) importado(s) para ${state.store === 'koni' ? 'Koni' : 'Spoleto'}!`);
+}
+
+function openNewItemModal() { document.getElementById('modal-new-item').classList.remove('hidden'); }
+function closeNewItemModal() { document.getElementById('modal-new-item').classList.add('hidden'); }
+function saveNewItem() {
+  const name = document.getElementById('new-name').value.trim();
+  if (!name) return showToast('Digite o nome do produto.');
+  getItems().push({
+    id: Date.now(),
+    code: document.getElementById('new-code').value.trim(),
+    name,
+    cat: document.getElementById('new-cat').value.trim() || 'Geral',
+    unit: document.getElementById('new-unit').value.trim() || 'un',
+    price: parseFloat(document.getElementById('new-price').value) || 0,
+    freq: document.getElementById('new-freq').value,
+    supplier: document.getElementById('new-supplier').value,
+    stock: parseFloat(document.getElementById('new-stock').value) || 0,
+    min: parseFloat(document.getElementById('new-min').value) || 0,
+    avgDaily: 0,
+    history: []
+  });
+  saveState(); closeNewItemModal(); populateFilters(); renderAll(); showToast('Insumo adicionado!');
+}
+
+function renderAll() {
+  if (currentTab === 'overview') renderOverview();
+  if (currentTab === 'count') renderCount();
+  if (currentTab === 'order') renderOrder();
+}
+
+saveState();
+updateStoreButtons();
+populateFilters();
+renderAll();
+</script>
+</body>
+</html>
